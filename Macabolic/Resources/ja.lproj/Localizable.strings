@@ -74,8 +74,8 @@
 "additional_arguments" = "yt-dlpの追加引数";
 "additional_arguments_hint" = "例：--limit-rate 5M --restrict-filenames";
 "additional_arguments_help" = "使えるオプションは[公式ドキュメント](https://github.com/yt-dlp/yt-dlp#usage-and-options)で確認できます。";
-"whats_new_title" = "Macabolic 互換版の新機能";
-"whats_new_message" = "・初回画面と設定から日本語を選べるようになりました。\n・現行のyt-dlpに対応し、YouTube用のJavaScript実行環境を自動で準備します。\n・利用可能な形式の選択、字幕変換、保存先の表示を改善しました。";
+"whats_new_title" = "Macabolic v3.1.2 の変更点";
+"whats_new_message" = "YouTubeで音声や動画が見つからない問題に対応しました。yt-dlpが2026.12.12より古い場合、YouTubeの情報を取得する前に自動で更新します。";
 "sponsor" = "スポンサー";
 "paste_from_clipboard" = "クリップボードから貼り付け";
 "fetch_info" = "動画情報を取得";
@@ -243,3 +243,4 @@
 "ytdlp_no_saved_file" = "yt-dlpから保存先を取得できませんでした。";
 "ytdlp_no_playlist_entries" = "ダウンロードできる再生リスト項目がありません。";
 "ytdlp_runtime_failed" = "YouTube用のJavaScript実行環境を準備できませんでした。Denoをインストールするか、もう一度お試しください。%@";
+"youtube_challenge_failed" = "YouTubeの処理に失敗し、音声や動画を取得できませんでした。「設定」→「詳細」でyt-dlpを更新してから、もう一度お試しください。";

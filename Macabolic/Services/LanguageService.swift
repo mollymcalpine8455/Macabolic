@@ -59,6 +59,7 @@ class LanguageService: ObservableObject {
         case .downloadFailed(let output): return String(format: s("download_failed_error"), output)
         case .tooManyRequests: return s("too_many_requests")
         case .subtitleError(let output): return String(format: s("subtitle_download_failed"), output)
+        case .youtubeChallenge: return s("youtube_challenge_failed")
         case .noSavedFile: return s("ytdlp_no_saved_file")
         case .noPlaylistEntries: return s("ytdlp_no_playlist_entries")
         case .runtimeSetupFailed(let reason): return String(format: s("ytdlp_runtime_failed"), reason)
@@ -114,6 +115,7 @@ class LanguageService: ObservableObject {
             "ytdlp_command_failed": "yt-dlp komutu başarısız oldu. %@",
             "ytdlp_no_saved_file": "yt-dlp kaydedilen dosyanın konumunu bildirmedi.",
             "ytdlp_no_playlist_entries": "İndirilebilir oynatma listesi öğesi yok.",
+            "youtube_challenge_failed": "YouTube oynatılabilir biçim döndürmedi. Ayarlar → Gelişmiş bölümünde yt-dlp’yi güncelleyip tekrar deneyin.",
             "ytdlp_runtime_failed": "YouTube için JavaScript hazırlanamadı. Deno’yu kurun veya tekrar deneyin. %@",
             "ytdlp_update": "yt-dlp'yi Güncelle",
             "youtube_runtime_setup": "YouTube için JavaScript kurulumu (Deno önerilir)",
@@ -150,8 +152,8 @@ class LanguageService: ObservableObject {
             "additional_arguments_hint": "Örn: --limit-rate 5M --restrict-filenames",
             "additional_arguments_help": "Tüm komutları görmek için [resmi dokümantasyona](https://github.com/yt-dlp/yt-dlp#usage-and-options) bakabilirsiniz.",
             "no_subtitles": "Altyazı bulunamadı",
-            "whats_new_title": "Macabolic v3.1.1 - Yenilikler",
-            "whats_new_message": "Japonca dil desteği eklendi ve güncel yt-dlp ile indirme uyumluluğu iyileştirildi.",
+            "whats_new_title": "Macabolic v3.1.2 - Yenilikler",
+            "whats_new_message": "Macabolic, YouTube indirmelerinden önce 2026.12.12 sürümünden eski yt-dlp sürümlerini günceller.",
             "star_github": "GitHub'da Yıldızla",
             "special_thanks_sidebar": "Özel destekleri için",
             "for_support": "teşekkür ederiz.",
@@ -361,6 +363,7 @@ class LanguageService: ObservableObject {
             "ytdlp_command_failed": "yt-dlp command failed. %@",
             "ytdlp_no_saved_file": "yt-dlp did not report a saved media file.",
             "ytdlp_no_playlist_entries": "No downloadable playlist entries.",
+            "youtube_challenge_failed": "YouTube did not return playable formats. Update yt-dlp in Settings → Advanced and try again.",
             "ytdlp_runtime_failed": "Could not set up JavaScript for YouTube. Install Deno or retry. %@",
             "ytdlp_update": "Update yt-dlp",
             "youtube_runtime_setup": "Set up JavaScript for YouTube (Deno recommended)",
@@ -396,8 +399,8 @@ class LanguageService: ObservableObject {
             "additional_arguments": "Additional Arguments (Command Line)",
             "additional_arguments_hint": "e.g. --limit-rate 5M --restrict-filenames",
             "additional_arguments_help": "Check the [official documentation](https://github.com/yt-dlp/yt-dlp#usage-and-options) for all available commands.",
-            "whats_new_title": "Macabolic v3.1.1 - What's New?",
-            "whats_new_message": "Added Japanese localization and improved download compatibility with current yt-dlp releases.",
+            "whats_new_title": "Macabolic v3.1.2 - What's New?",
+            "whats_new_message": "Before a YouTube download, Macabolic now updates yt-dlp if it is older than 2026.12.12.",
             "sponsor": "Sponsor",
             "paste_from_clipboard": "Paste from Clipboard",
             "fetch_info": "Get Video Information",

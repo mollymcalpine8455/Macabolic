@@ -142,7 +142,7 @@ class UpdateChecker: NSObject, ObservableObject, URLSessionDownloadDelegate {
     }
 
     private var currentVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.1.1"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "3.1.2"
     }
     private var releaseRepository: String? {
         guard let repository = Bundle.main.object(forInfoDictionaryKey: "MacabolicReleaseRepository") as? String,

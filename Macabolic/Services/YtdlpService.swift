@@ -11,8 +11,11 @@ class YtdlpService: ObservableObject {
     private var ytdlpPath: URL?
     private var ffmpegDirectory: URL?
     private var setupTask: Task<Void, Never>?
+    private var updateTask: Task<Void, Never>?
     private var runtimeSetupTask: Task<Void, Error>?
     private let minimumVersion = "2025.11.12" // First stable release with EJS support
+    // Older releases can return only storyboards after YouTube player changes.
+    private let minimumYouTubeVersion = "2026.12.12"
     private let progressPrefix = "MACABOLIC_PROGRESS:"
     private let filepathPrefix = "MACABOLIC_FILE:"
 
@@ -31,6 +34,7 @@ class YtdlpService: ObservableObject {
 
     private var processEnvironment: [String: String] {
         var environment = ProcessInfo.processInfo.environment
+        environment["NO_COLOR"] = "1"
         environment["PATH"] = ([appSupport.path] + searchDirectories + ["/usr/bin", "/bin"]).joined(separator: ":")
         return environment
     }
@@ -69,12 +73,20 @@ class YtdlpService: ObservableObject {
     }
 
     func updateYtdlp() async {
-        guard !isUpdating else { return }
+        if let updateTask { return await updateTask.value }
         isUpdating = true
         updateError = nil
-        defer { isUpdating = false }
+        let task = Task {
+            await installYtdlp()
+            isUpdating = false
+            updateTask = nil
+        }
+        updateTask = task
+        await task.value
+    }
 
-        let source = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/yt-dlp_macos")!
+    private func installYtdlp() async {
+        let release = URL(string: "https://github.com/yt-dlp/yt-dlp/releases/latest/download/")!
         let destination = appSupport.appendingPathComponent("yt-dlp")
         let staging = appSupport.appendingPathComponent(".yt-dlp-" + UUID().uuidString)
         let files = FileManager.default
@@ -82,13 +94,23 @@ class YtdlpService: ObservableObject {
 
         do {
             try files.createDirectory(at: appSupport, withIntermediateDirectories: true)
-            let downloaded = try await downloadAsset(from: source)
+            let sums = try await downloadAsset(from: release.appendingPathComponent("SHA2-256SUMS"))
+            defer { try? files.removeItem(at: sums) }
+            let checksums = try String(contentsOf: sums, encoding: .utf8)
+            let downloaded = try await downloadAsset(from: release.appendingPathComponent("yt-dlp_macos"))
             defer { try? files.removeItem(at: downloaded) }
+            let digest = SHA256.hash(data: try Data(contentsOf: downloaded, options: .mappedIfSafe))
+                .map { String(format: "%02x", $0) }.joined()
+            guard checksums.split(whereSeparator: \.isNewline).contains(where: {
+                $0.split(whereSeparator: \.isWhitespace) == [Substring(digest), "yt-dlp_macos"]
+            }) else {
+                throw YtdlpError.commandFailed("yt-dlp_macos failed its SHA-256 check.")
+            }
             try files.moveItem(at: downloaded, to: staging)
             try files.setAttributes([.posixPermissions: 0o755], ofItemAtPath: staging.path)
             let foundVersion = try await readVersion(at: staging)
-            guard foundVersion.compare(minimumVersion, options: .numeric) != .orderedAscending else {
-                throw YtdlpError.commandFailed("yt-dlp \(foundVersion) does not support YouTube EJS.")
+            guard foundVersion.compare(minimumYouTubeVersion, options: .numeric) != .orderedAscending else {
+                throw YtdlpError.commandFailed("Expected yt-dlp \(minimumYouTubeVersion) or later, got \(foundVersion).")
             }
 
             // Both paths are in the same directory. A failed update leaves the working binary in place.
@@ -145,11 +167,28 @@ class YtdlpService: ObservableObject {
         }
     }
 
-    private func prepareYouTubeRuntime(for url: String) async throws {
-        guard let host = URL(string: url)?.host?.lowercased(),
-              host == "youtu.be" || host == "youtube.com" || host.hasSuffix(".youtube.com")
-                || host == "youtube-nocookie.com" || host.hasSuffix(".youtube-nocookie.com") else { return }
+    static func isYouTube(_ url: String) -> Bool {
+        guard let host = URL(string: url)?.host?.lowercased() else { return false }
+        return ["youtu.be", "youtube.com", "youtube-nocookie.com"].contains {
+            host == $0 || host.hasSuffix("." + $0)
+        }
+    }
 
+    private func executable(for url: String) async throws -> URL {
+        await setupBinaries()
+        guard let existing = ytdlpPath else { throw YtdlpError.notFound(updateError) }
+        guard Self.isYouTube(url) else { return existing }
+
+        if let version, version.compare(minimumYouTubeVersion, options: .numeric) == .orderedAscending {
+            await updateYtdlp()
+            if let updateError { throw YtdlpError.notFound(updateError) }
+        }
+        try await prepareYouTubeRuntime()
+        // The update may have switched from a system installation to the managed copy.
+        return ytdlpPath ?? existing
+    }
+
+    private func prepareYouTubeRuntime() async throws {
         if runtimeSetupTask == nil {
             runtimeSetupTask = Task {
                 let directories = [appSupport.path] + searchDirectories
@@ -239,9 +278,7 @@ class YtdlpService: ObservableObject {
     }
 
     private func fetchMetadata(url: String, args: [String]) async throws -> String {
-        await setupBinaries()
-        guard let path = ytdlpPath else { throw YtdlpError.notFound(updateError) }
-        try await prepareYouTubeRuntime(for: url)
+        let path = try await executable(for: url)
         return try await runCommand(
             executable: path,
             arguments: commonArguments() + ["--simulate", "--flat-playlist", "--ignore-no-formats-error"]
@@ -268,9 +305,7 @@ class YtdlpService: ObservableObject {
         onProgress: @escaping (Double, String?, String?) -> Void,
         onOutput: @escaping (String) -> Void
     ) async throws -> URL {
-        await setupBinaries()
-        guard let path = ytdlpPath else { throw YtdlpError.notFound(updateError) }
-        try await prepareYouTubeRuntime(for: url)
+        let path = try await executable(for: url)
 
         var args = commonArguments() + ["--no-playlist"]
         let outputTemplate: String
@@ -344,6 +379,7 @@ class YtdlpService: ObservableObject {
             if error.contains("HTTP Error 429") || error.contains("Too Many Requests") {
                 throw YtdlpError.tooManyRequests
             }
+            if Self.isYouTubeChallengeFailure(error) { throw YtdlpError.youtubeChallenge }
             let lastError = error.split(separator: "\n").last(where: { $0.hasPrefix("ERROR:") })
             if let lastError = lastError, ["subtitle", "caption"].contains(where: lastError.localizedCaseInsensitiveContains) {
                 throw YtdlpError.subtitleError(error)
@@ -408,9 +444,17 @@ class YtdlpService: ObservableObject {
         return args
     }
 
+    static func isYouTubeChallengeFailure(_ diagnostic: String) -> Bool {
+        diagnostic.contains("[youtube]") &&
+            (diagnostic.contains("challenge solving failed") || diagnostic.contains("Error solving n challenge")) &&
+            (diagnostic.contains("Only images are available") || diagnostic.contains("Requested format is not available")
+                || diagnostic.contains("No video formats found"))
+    }
+
     private func runCommand(executable: URL, arguments: [String]) async throws -> String {
         let result = try await runProcess(executable: executable, arguments: arguments)
         guard result.status == 0 else {
+            if Self.isYouTubeChallengeFailure(result.error) { throw YtdlpError.youtubeChallenge }
             throw YtdlpError.commandFailed(result.error.isEmpty ? result.output : result.error)
         }
         return result.output
@@ -522,6 +566,7 @@ enum YtdlpError: LocalizedError {
     case downloadFailed(String)
     case tooManyRequests
     case subtitleError(String)
+    case youtubeChallenge
     case noSavedFile
     case noPlaylistEntries
     case runtimeSetupFailed(String)
@@ -538,6 +583,8 @@ enum YtdlpError: LocalizedError {
             return "429: Too Many Requests"
         case .subtitleError(let output):
             return "Subtitle error: \(output)"
+        case .youtubeChallenge:
+            return "YouTube did not return playable formats. Update yt-dlp in Settings → Advanced and try again."
         case .noSavedFile:
             return "yt-dlp did not report a saved media file."
         case .noPlaylistEntries:

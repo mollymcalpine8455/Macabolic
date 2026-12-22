@@ -53,15 +53,22 @@ To show my gratitude, the **first 5 sponsors** of any amount will be **permanent
 
 ## 日本語で使う
 
-[Releases](https://github.com/mollymcalpine8455/Macabolic/releases) の **Assets** から macOS 用ZIPをダウンロードして展開します。macOS 12以降のIntel Mac、Apple Silicon Macに対応しています。試用版はApple未公証です。
+[Releases](https://github.com/mollymcalpine8455/Macabolic/releases) の **Assets** から macOS 用ZIPをダウンロードして展開します。macOS 12以降のIntel Mac、Apple Silicon Macに対応しています。このビルドはApple未公証です。
 
 初回起動画面、または **Settings → General → Language** で **日本語** を選択できます。
 macOS標準のメニューにも反映するには、アプリを終了してから開き直してください。
 
+### YouTube で音声や動画を取得できないとき
+
+v3.1.2 では、YouTube の情報を取得する前に yt-dlp が 2026.12.12 より古い場合、公式の安定版をダウンロードします。公式の SHA-256 とバージョンを確認してからアプリ用のコピーを入れ替えます。Homebrew で管理しているファイルは変更しません。
+
+更新に失敗したときは、インターネット接続を確認して **設定 → 詳細 → yt-dlpを更新** から再度更新し、ダウンロードをやり直してください。
+
 ## yt-dlp compatibility build
 
-This fork adds Japanese localization and updates the download integration. These changes were made on 2026-11-14 and tested with [yt-dlp 2026.10.26](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.10.26).
+This fork adds Japanese localization and updates the download integration. Version 3.1.2 was tested with [yt-dlp 2026.12.12](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12).
 
+- For YouTube requests, Macabolic upgrades yt-dlp versions older than 2026.12.12 to the official stable macOS release. The SHA-256 checksum and version are checked before the app replaces its own copy. Homebrew installations are left intact.
 - Under **Settings → Advanced**, **Update yt-dlp** downloads the current stable macOS executable from yt-dlp. The update is checked before replacing the previous executable.
 - The first YouTube request uses a supported local JavaScript runtime or downloads a verified Deno 2.9.8 archive into Macabolic's Application Support directory. See the [yt-dlp EJS guide](https://github.com/yt-dlp/yt-dlp/wiki/EJS) for details.
 - Macabolic checks Homebrew's standard locations for both FFmpeg and FFprobe. Install them with `brew install ffmpeg` if post-processing reports a missing dependency.
@@ -77,6 +84,14 @@ xcodebuild -project Macabolic.xcodeproj -scheme Macabolic -configuration Release
 The app is in `build/Build/Products/Release`. To reproduce the standalone ZIP
 with the Xcode Command Line Tools and Python 3, run
 `python3 scripts/build-release.py build/Macabolic-macOS.zip`.
+
+To run the offline YouTube regression checks on macOS:
+
+```sh
+mkdir -p build
+swiftc -swift-version 5 Macabolic/Models/Download.swift Macabolic/Services/YtdlpService.swift \
+  tests/YouTubeCompatibility.swift -o build/test-youtube && build/test-youtube
+```
 
 Set `MACABOLIC_RELEASE_REPOSITORY=OWNER/REPO` when building in Xcode to use
 a repository that publishes DMG updates. This fork distributes its ZIPs
